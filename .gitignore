@@ -1,0 +1,41 @@
+.DS_Store
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+.env.test
+
+# IDE
+.idea/
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Docker
+db/docker/data/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Go
+db/cloud-sql-proxy

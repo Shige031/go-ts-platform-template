@@ -1,0 +1,5 @@
+mutation EstablishSession($idToken: String!) {
+  establishSession(idToken: $idToken) {
+    ok
+  }
+}

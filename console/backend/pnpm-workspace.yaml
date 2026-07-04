@@ -1,0 +1,8 @@
+onlyBuiltDependencies:
+  - '@apollo/protobufjs'
+  - '@firebase/util'
+  - '@nestjs/core'
+  - '@prisma/engines'
+  - prisma
+  - protobufjs
+  - unrs-resolver

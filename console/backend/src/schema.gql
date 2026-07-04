@@ -1,0 +1,77 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+type EstablishSession {
+  ok: Boolean!
+}
+
+type OffsetPageInfo {
+  offset: Int!
+  limit: Int!
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+}
+
+type Item {
+  id: String!
+  name: String!
+  description: String
+  status: ItemStatus!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+"""DRAFT, PUBLISHED, ARCHIVED"""
+enum ItemStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type Items {
+  nodes: [Item!]!
+  totalCount: Int!
+  pageInfo: OffsetPageInfo!
+}
+
+type Query {
+  isLoggedIn: Boolean!
+  items(input: FindItemsInput!): Items!
+  item(id: String!): Item!
+}
+
+input FindItemsInput {
+  status: ItemStatus
+  offsetPagination: OffsetPaginationInput!
+}
+
+input OffsetPaginationInput {
+  offset: Int!
+  limit: Int!
+}
+
+type Mutation {
+  establishSession(idToken: String!): EstablishSession!
+  createItem(input: CreateItemInput!): Item!
+  updateItem(input: UpdateItemInput!): Item!
+  deleteItem(id: String!): Boolean!
+}
+
+input CreateItemInput {
+  name: String!
+  description: String
+  status: ItemStatus
+}
+
+input UpdateItemInput {
+  id: String!
+  name: String!
+  description: String
+  status: ItemStatus!
+}

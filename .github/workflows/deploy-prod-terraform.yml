@@ -1,0 +1,55 @@
+name: Deploy Terraform [Production]
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  GCP_PROJECT_ID: "<GCP_PROJECT_ID>"
+  GCP_LOCATION: "asia-northeast1"
+  GCP_IDENTITY_PROVIDER_FOR_GITHUB: "projects/<GCP_PROJECT_NUMBER>/locations/global/workloadIdentityPools/github-actions-pool/providers/github-actions-provider"
+  GCP_SERVICE_ACCOUNT_FOR_GITHUB: "terraform-agent-myapp@<GCP_PROJECT_ID>.iam.gserviceaccount.com"
+  TF_VERSION: 1.11.4
+
+defaults:
+  run:
+    working-directory: "./deployments/terraform/production"
+
+jobs:
+  deploy:
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: "read"
+      id-token: "write"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: GCP setup
+        uses: "google-github-actions/auth@140bb5113ffb6b65a7e9b937a81fa96cf5064462" # v2.1.11
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_IDENTITY_PROVIDER_FOR_GITHUB }}
+          service_account: ${{ env.GCP_SERVICE_ACCOUNT_FOR_GITHUB }}
+
+      - name: Terraform setup
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Initialize Terraform
+        run: terraform init
+
+      - name: Untaint Cloud Run services (best effort)
+        continue-on-error: true
+        run: |
+          terraform untaint -lock-timeout=5m module.myapp_backend_cloud_run.google_cloud_run_v2_service.service
+          terraform untaint -lock-timeout=5m module.myapp_frontend_cloud_run.google_cloud_run_v2_service.service
+          terraform untaint -lock-timeout=5m module.myapp_server_cloud_run.google_cloud_run_v2_service.service
+
+      - name: Deploy terraform
+        run: terraform apply -auto-approve

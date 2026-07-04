@@ -1,0 +1,51 @@
+version: '3.8'
+
+networks:
+  myapp:
+
+services:
+  db:
+    image: postgres:16-alpine
+    env_file:
+      - ./db/docker/postgres.env
+    container_name: 'myapp-db'
+    restart: 'no'
+    ports:
+      - '5432:5432'
+    volumes:
+      - ./db/docker/data:/var/lib/postgresql/data
+    networks:
+      - myapp
+
+  db-shadow:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: myapp
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: password
+      TZ: Asia/Tokyo
+    container_name: 'myapp-db-shadow'
+    restart: 'no'
+    ports:
+      - '5433:5432'
+    networks:
+      - myapp
+
+  server:
+    build:
+      context: ./backend
+      dockerfile: server/Dockerfile
+      target: development
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: "local"
+      PORT: "8080"
+      DATABASE_URL: "postgres://app_user:password@db:5432/myapp?sslmode=disable"
+    depends_on:
+      - db
+    command: air
+    networks:
+      - myapp

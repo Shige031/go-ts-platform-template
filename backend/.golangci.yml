@@ -1,0 +1,58 @@
+version: "2"
+
+run:
+  timeout: 5m
+  relative-path-mode: cfg
+  modules-download-mode: readonly
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+    - gci
+  settings:
+    gofumpt:
+      module-path: myapp/backend
+      extra-rules: true
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(myapp/backend)
+      custom-order: true
+
+output:
+  sort-order:
+    - file
+    - linter
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - nilerr
+    - testifylint
+    - thelper
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - errcheck
+      - path: _test\.go$
+        linters:
+          - gosec
+        text: "G101"
+      - path: internal/testhelper/
+        linters:
+          - gosec
+        text: "G101"
+    paths:
+      - "workers/.*"

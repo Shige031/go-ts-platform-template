@@ -1,0 +1,10 @@
+query Item($id: String!) {
+  item(id: $id) {
+    id
+    name
+    description
+    status
+    createdAt
+    updatedAt
+  }
+}

@@ -1,0 +1,9 @@
+.env
+.env.*
+server/bin/
+workers/bin/
+tmp/
+*.log
+.vscode/
+.idea/
+.DS_Store

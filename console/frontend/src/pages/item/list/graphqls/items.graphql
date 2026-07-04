@@ -1,0 +1,19 @@
+query Items($input: FindItemsInput!) {
+  items(input: $input) {
+    nodes {
+      id
+      name
+      description
+      status
+      createdAt
+      updatedAt
+    }
+    totalCount
+    pageInfo {
+      offset
+      limit
+      hasNextPage
+      hasPreviousPage
+    }
+  }
+}

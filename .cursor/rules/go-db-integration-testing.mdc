@@ -1,0 +1,45 @@
+---
+description: Guide for writing Go integration tests with a real test database. Covers test DB setup, data insertion, cleanup, and handler integration patterns.
+globs: backend/**/*_test.go
+alwaysApply: false
+---
+
+# Go DB 統合テストガイド
+
+DB アクセスを含むテスト（リポジトリ層、ハンドラ層）を書く際に参照する。
+
+## 基本方針
+
+- **モックは使わない**。テスト用 DB に接続し、実データで検証する
+- モックではクエリの正しさやマイグレーションとの整合性を検証できないため、実 DB での統合テストを重視する
+
+## テスト DB のセットアップ
+
+`testhelper.SetupTestDB(t)` で接続プールを取得する。プールは `t.Cleanup` で自動的に閉じられる。
+
+```go
+pool := testhelper.SetupTestDB(t)
+ctx := context.Background()
+```
+
+環境変数 `TEST_DATABASE_URL` でテスト DB の接続先を指定できる。
+
+## テストデータの管理
+
+- テスト関数の冒頭で必要なデータを直接 INSERT する
+- INSERT のエラーは `require.NoError` で即座に失敗させる（前提条件の失敗）
+- テストデータにはランダムな UUID を使い、テストケース間の干渉を防ぐ
+- `t.Cleanup` でテストデータを削除する。外部キー制約の順序に注意する（子テーブルから先に削除）
+- Cleanup での削除エラーは無視して良い（`_, _ =`）
+
+## sqlc 生成クエリの検証
+
+`queries.New(pool)` で Querier を作り、生成されたクエリの結果を検証する。
+
+## ハンドラとの統合テスト
+
+DB テストデータのセットアップ後、`httptest` でハンドラを呼び出してエンドツーエンドで検証する。
+
+## 非同期処理の検証
+
+ハンドラが goroutine で非同期処理を行う場合、`time.Sleep` で処理完了を待ってから DB の状態を検証する。これは暫定的な手段であり、将来的にはチャネルやコールバックによる同期的な待機に置き換えることが望ましい。

@@ -1,0 +1,29 @@
+---
+description: Guide for writing Go HTTP handler tests using httptest. Covers request/response testing, table-driven patterns, auth headers, JSON body validation, and error response testing.
+globs: backend/**/*_test.go
+alwaysApply: false
+---
+
+# Go HTTP ハンドラテストガイド
+
+## 基本パターン
+
+- `httptest.NewRequest()` でリクエストを作り、`httptest.NewRecorder()` でレスポンスを記録する
+- レスポンスボディは JSON デコードしてから比較する（文字列比較より堅牢）
+
+## テーブル駆動テストとの組み合わせ
+
+- ステータスコードとレスポンスボディの組み合わせが多いハンドラでは、テーブル駆動テストで網羅する
+- 認証ヘッダ等の入力もテストケースの構造体に含める
+- DB の状態変更を伴う正常系テストはテーブル駆動とは別の `t.Run` サブテストとして書く
+
+## カバーすべきケース
+
+- 正常系（成功レスポンス）
+- バリデーションエラー（不正な JSON、必須フィールド欠落、不正なフォーマット）
+- 認証エラー（ヘッダなし、不正なトークン）
+- ビジネスロジックエラー（無効な状態、期間外など）
+
+## 外部サービスのスタブ
+
+ハンドラが外部 API を呼び出す場合、`httptest.NewServer` でスタブサーバを立ててクライアントに注入する。詳細は `go-api-client-testing` rule を参照。

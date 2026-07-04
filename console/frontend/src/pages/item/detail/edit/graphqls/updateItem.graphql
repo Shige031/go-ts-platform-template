@@ -1,0 +1,10 @@
+mutation UpdateItem($input: UpdateItemInput!) {
+  updateItem(input: $input) {
+    id
+    name
+    description
+    status
+    createdAt
+    updatedAt
+  }
+}

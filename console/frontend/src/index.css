@@ -1,0 +1,158 @@
+@import 'tailwindcss';
+@plugin "tailwindcss-animate";
+
+/* 1) 元システムのCSS変数（globals.cssの :root を移植） */
+:root {
+  --gray-5: 240 9% 96%;
+  --gray-10: 240 9% 91%;
+  --gray-20: 240 9% 83%;
+  --gray-30: 236 9% 68%;
+  --gray-50: 240 3% 46%;
+  --gray-60: 240 5% 34%;
+  --gray-80: 236 24% 24%;
+  --pale-gray: 0 0% 97%;
+  --white: 0 0% 100%;
+  --black: 0 0% 0%;
+
+  --navy-5: 232 31% 97%;
+  --navy-30: 227 20% 68%;
+  --navy-100: 234 62% 13%;
+
+  --yellow-60: 36 88% 54%;
+  --yellow-80: 36 98% 42%;
+
+  --red-5: 0 100% 96%;
+  --red-20: 1 76% 76%;
+  --red-70: 0 71% 49%;
+
+  --pink-40: 344 93% 58%;
+  --pink-50: 344 92% 54%;
+  --pink-70: 341 100% 45%;
+
+  --blue-5: 199 93% 94%;
+  --blue-60: 201 86% 58%;
+  --blue-70: 204 81% 48%;
+  --blue-90: 207 69% 44%;
+
+  --green-5: 144 100% 97%;
+  --green-10: 145 94% 88%;
+  --green-40: 144 52% 51%;
+  --green-60: 150 100% 33%;
+
+  --gradient-light-blue: linear-gradient(96.06deg, #1790de 2.01%, #0db0e0 100%);
+
+  /* セマンティック（元の globals.css と同じ） */
+  --background: var(--white);
+  --foreground: var(--navy-100);
+
+  --primary: var(--navy-5);
+  --primary-foreground: var(--foreground);
+
+  --secondary: var(--navy-5);
+  --secondary-foreground: var(--foreground);
+
+  --muted: var(--background);
+  --muted-foreground: var(--gray-30);
+
+  --accent: var(--blue-5);
+  --accent-foreground: var(--blue-70);
+
+  --destructive: var(--red-70);
+  --destructive-foreground: var(--white);
+
+  --popover: var(--white);
+  --popover-foreground: var(--foreground);
+
+  --border: var(--gray-10);
+  --input: var(--gray-20);
+  --ring: var(--gray-20);
+
+  --warn: var(--yellow-60);
+  --warn-text: var(--yellow-80);
+  --error: var(--red-70);
+
+  --radius: 0.5rem;
+}
+
+/* 2) Tailwind v4の @theme で “クラス名” を生やす */
+@theme {
+  /* shadcn互換（bg-background / text-foreground / border-border 等） */
+  --radius: var(--radius);
+
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  /* 命名互換（text-gray-20 / bg-navy-5 などを可能にする） */
+  --color-gray-5: hsl(var(--gray-5));
+  --color-gray-10: hsl(var(--gray-10));
+  --color-gray-20: hsl(var(--gray-20));
+  --color-gray-30: hsl(var(--gray-30));
+  --color-gray-50: hsl(var(--gray-50));
+  --color-gray-60: hsl(var(--gray-60));
+  --color-gray-80: hsl(var(--gray-80));
+  --color-gray-pale: hsl(var(--pale-gray));
+
+  --color-navy-5: hsl(var(--navy-5));
+  --color-navy-30: hsl(var(--navy-30));
+  --color-navy-100: hsl(var(--navy-100));
+
+  --color-blue-5: hsl(var(--blue-5));
+  --color-blue-60: hsl(var(--blue-60));
+  --color-blue-70: hsl(var(--blue-70));
+  --color-blue-90: hsl(var(--blue-90));
+
+  --color-green-5: hsl(var(--green-5));
+  --color-green-10: hsl(var(--green-10));
+  --color-green-40: hsl(var(--green-40));
+  --color-green-60: hsl(var(--green-60));
+
+  --color-red-5: hsl(var(--red-5));
+  --color-red-20: hsl(var(--red-20));
+  --color-red-70: hsl(var(--red-70));
+
+  --color-error: hsl(var(--error));
+  --color-warn: hsl(var(--warn));
+  --color-warn-text: hsl(var(--warn-text));
+
+  --color-yellow-60: hsl(var(--yellow-60));
+  --color-yellow-80: hsl(var(--yellow-80));
+
+  --color-pink-40: hsl(var(--pink-40));
+  --color-pink-50: hsl(var(--pink-50));
+  --color-pink-70: hsl(var(--pink-70));
+
+  /* 背景グラデ（必要なら class を bg-gradient-light-blue で使う） */
+  --background-image-gradient-light-blue: var(--gradient-light-blue);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply text-foreground;
+    background-color: hsl(var(--pale-gray));
+  }
+}

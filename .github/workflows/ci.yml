@@ -1,0 +1,228 @@
+name: ci
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      go-backend: ${{ steps.filter.outputs.go-backend }}
+      db: ${{ steps.filter.outputs.db }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      ci: ${{ steps.filter.outputs.ci }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'console/backend/**'
+            go-backend:
+              - 'backend/**'
+            db:
+              - 'db/**'
+            frontend:
+              - 'console/frontend/**'
+            ci:
+              - '.github/workflows/**'
+
+  go-backend-lint:
+    needs: changes
+    if: ${{ needs.changes.outputs.ci == 'true' || needs.changes.outputs.go-backend == 'true' || needs.changes.outputs.db == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.11
+          working-directory: backend
+
+  backend-build:
+    needs: changes
+    if: ${{ needs.changes.outputs.ci == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.db == 'true' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+
+      - name: Configure pnpm store dir
+        run: pnpm config set store-dir ~/.pnpm-store
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-backend-${{ hashFiles('console/backend/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-backend-
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run prisma:generate
+      - run: pnpm run build
+
+  backend-test-e2e-main:
+    needs: changes
+    if: ${{ needs.changes.outputs.ci == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.db == 'true' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console/backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_DB: myapp_test
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: password
+          TZ: Asia/Tokyo
+        options: >-
+          --health-cmd "pg_isready -U app_user -d myapp_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+
+      - name: Configure pnpm store dir
+        run: pnpm config set store-dir ~/.pnpm-store
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-backend-${{ hashFiles('console/backend/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-backend-
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Create .env.test for CI
+        run: |
+          cat <<'EOF' > .env.test
+          DATABASE_URL="postgresql://app_user:password@localhost:5432/myapp_test?schema=public"
+          FIREBASE_PROJECT_ID="test"
+          NODE_ENV="local"
+          PRISMA_LOG_QUERIES="false"
+          EXTERNAL_V1_API_TOKEN="test-token"
+          EOF
+
+      - run: pnpm run prisma:generate
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: db/go.mod
+
+      - name: Migrate DB for CI
+        run: go tool github.com/pressly/goose/v3/cmd/goose --allow-missing "postgresql://app_user:password@localhost:5432/myapp_test?sslmode=disable" up
+        working-directory: db
+        env:
+          GOOSE_DRIVER: postgres
+          GOOSE_MIGRATION_DIR: ./migrations
+
+      - run: pnpm run test:e2e
+
+  frontend-build:
+    needs: changes
+    if: ${{ needs.changes.outputs.ci == 'true' || needs.changes.outputs.frontend == 'true' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+
+      - name: Configure pnpm store dir
+        run: pnpm config set store-dir ~/.pnpm-store
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-frontend-${{ hashFiles('console/frontend/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-frontend-
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+
+  go-backend-test:
+    needs: changes
+    if: ${{ needs.changes.outputs.ci == 'true' || needs.changes.outputs.go-backend == 'true' || needs.changes.outputs.db == 'true' }}
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: myapp_test
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: password
+          TZ: Asia/Tokyo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app_user -d myapp_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: local
+      DATABASE_URL: postgres://app_user:password@localhost:5432/myapp_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Migrate DB
+        run: go tool github.com/pressly/goose/v3/cmd/goose --allow-missing -dir ./migrations "postgresql://app_user:password@localhost:5432/myapp_test?sslmode=disable" up
+        working-directory: db
+        env:
+          GOOSE_DRIVER: postgres
+          GOOSE_MIGRATION_DIR: ./migrations
+
+      - name: Run tests
+        run: go test -vet=off ./... -v

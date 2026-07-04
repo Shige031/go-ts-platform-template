@@ -1,0 +1,11 @@
+main:
+  steps:
+    - run_publish_scheduled_items:
+        call: googleapis.run.v1.namespaces.jobs.run
+        args:
+          name: ${run_publish_scheduled_items_job_name}
+          location: ${job_location}
+          body: {}
+        result: publish_result
+    - finish:
+        return: $${publish_result}

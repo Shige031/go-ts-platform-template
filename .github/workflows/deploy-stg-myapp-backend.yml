@@ -1,0 +1,110 @@
+name: "Deploy MyApp Backend [Staging]"
+
+on:
+  push:
+    branches:
+      - "release/*"
+      - "hotfix/*"
+    paths:
+      - "console/backend/**"
+      - "db/**"
+  workflow_dispatch:
+
+env:
+  GCP_PROJECT_ID: "<GCP_PROJECT_ID>"
+  GCP_LOCATION: "asia-northeast1"
+  GCP_IDENTITY_PROVIDER_FOR_GITHUB: "projects/<GCP_PROJECT_NUMBER>/locations/global/workloadIdentityPools/github-actions-pool/providers/github-actions-provider"
+  GCP_SERVICE_ACCOUNT_FOR_GITHUB: "terraform-agent-myapp@<GCP_PROJECT_ID>.iam.gserviceaccount.com"
+  AR_REPOSITORY: "myapp"
+  IMAGE_NAME: "myapp-backend"
+  DB_URL_SECRET_ID: "myapp-database-url"
+  CLOUD_SQL_CONNECTION_NAME: "<GCP_PROJECT_ID>:asia-northeast1:myapp-master-instance"
+  CLOUD_SQL_PROXY_PORT: "15432"
+
+jobs:
+  deploy:
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: "read"
+      id-token: "write"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: GCP setup
+        uses: "google-github-actions/auth@140bb5113ffb6b65a7e9b937a81fa96cf5064462" # v2.1.11
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_IDENTITY_PROVIDER_FOR_GITHUB }}
+          service_account: ${{ env.GCP_SERVICE_ACCOUNT_FOR_GITHUB }}
+
+      - name: Set up Cloud SDK
+        uses: "google-github-actions/setup-gcloud@6a7c903a70c8625ed6700fa299f5ddb4ca6022e9" # v2.1.5
+        with:
+          version: ">= 363.0.0"
+
+      - name: Docker auth
+        run: |-
+          gcloud auth configure-docker ${{ env.GCP_LOCATION }}-docker.pkg.dev --quiet
+
+      - name: Build and push image to artifact registry
+        run: |-
+          echo "SHA: ${{ github.sha }}"
+          docker buildx build \
+            --platform linux/amd64 \
+            -t ${{ env.GCP_LOCATION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
+            -t ${{ env.GCP_LOCATION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.IMAGE_NAME }}:latest \
+            --provenance=false \
+            --push \
+            .
+        working-directory: "./console/backend"
+
+      - name: Setup Go
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: db/go.mod
+          cache-dependency-path: |
+            ./db/go.sum
+          cache: true
+
+      - name: Get DB URL from Secret Manager
+        id: get-secret
+        run: |
+          DB_URL="$(gcloud secrets versions access latest --secret='${{ env.DB_URL_SECRET_ID }}' --project='${{ env.GCP_PROJECT_ID }}')"
+          echo "::add-mask::${DB_URL}"
+          echo "db_url=${DB_URL}" >> $GITHUB_OUTPUT
+
+      # ==================== Cloud SQL Proxy ====================
+      - name: Install Cloud SQL Auth Proxy
+        run: |-
+          curl -L -o cloud-sql-proxy https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.10.0/cloud-sql-proxy.linux.amd64
+          chmod +x cloud-sql-proxy
+
+      - name: Start Cloud SQL Auth Proxy (PostgreSQL)
+        run: |-
+          ./cloud-sql-proxy --port ${{ env.CLOUD_SQL_PROXY_PORT }} ${{ env.CLOUD_SQL_CONNECTION_NAME }} &
+          sleep 2
+
+      # ==================== DB Migration ====================
+      - name: Run DB migration (goose up)
+        run: |-
+          # Secret Manager の URL を goose 互換の TCP DSN に変換する。
+          # connection_url は Cloud Run で使うことを前提に Unix socket での記載となっているが、
+          # Cloud SQL Proxy でローカルから接続するために TCP での接続形式に変換している。
+          DB_URL_TCP="$(go run scripts/dbutil/main.go dsn '${{ steps.get-secret.outputs.db_url }}' | \
+            sed -E 's/@[^@]*:5432/@127.0.0.1:${{ env.CLOUD_SQL_PROXY_PORT }}/')"
+
+          echo "Run goose up via Cloud SQL Proxy..."
+          export GOOSE_DRIVER=postgres
+          export GOOSE_MIGRATION_DIR=./migrations
+          go tool github.com/pressly/goose/v3/cmd/goose --allow-missing "${DB_URL_TCP}" up
+        working-directory: "./db"
+
+      - name: Deploy Cloud Run
+        run: |-
+          gcloud run deploy myapp-backend \
+            --image ${{ env.GCP_LOCATION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.IMAGE_NAME }}:latest \
+            --region ${{ env.GCP_LOCATION }} \
+            --quiet
